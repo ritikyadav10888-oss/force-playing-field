@@ -2,31 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:go_router/go_router.dart';
 import 'package:turf_booking_app/core/constants/app_colors.dart';
-import 'package:turf_booking_app/shared/models/turf_model.dart';
-import 'package:turf_booking_app/shared/data/mock_data.dart';
+import 'package:turf_booking_app/features/turf/providers/turf_provider.dart';
 import 'package:turf_booking_app/core/constants/app_constants.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class TurfDetailScreen extends StatefulWidget {
+class TurfDetailScreen extends ConsumerStatefulWidget {
   final String turfId;
   const TurfDetailScreen({super.key, required this.turfId});
 
   @override
-  State<TurfDetailScreen> createState() => _TurfDetailScreenState();
+  ConsumerState<TurfDetailScreen> createState() => _TurfDetailScreenState();
 }
 
-class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerProviderStateMixin {
+class _TurfDetailScreenState extends ConsumerState<TurfDetailScreen> with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
   int _imageIndex = 0;
-  late TurfModel _turf;
 
   @override
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: 3, vsync: this);
-    _turf = mockTurfs.firstWhere(
-      (t) => t.id == widget.turfId,
-      orElse: () => mockTurfs.first,
-    );
   }
 
   @override
@@ -37,10 +32,15 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
+    final turfAsync = ref.watch(turfProvider(widget.turfId));
+
     return Scaffold(
       backgroundColor: AppColors.bgDark,
-      body: Stack(
-        children: [
+      body: turfAsync.when(
+        data: (turf) {
+          if (turf == null) return const Center(child: Text('Turf not found'));
+          return Stack(
+            children: [
           CustomScrollView(
             slivers: [
               // ─── Image Gallery ────────────────────────────────────────
@@ -50,10 +50,10 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
                   child: Stack(
                     children: [
                       PageView.builder(
-                        itemCount: _turf.images.length,
+                        itemCount: turf.images.length,
                         onPageChanged: (i) => setState(() => _imageIndex = i),
                         itemBuilder: (ctx, i) => Image.network(
-                          _turf.images[i],
+                          turf.images[i],
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Container(
                             color: AppColors.bgCardElevated,
@@ -78,13 +78,13 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
                       ),
 
                       // Image dots
-                      if (_turf.images.length > 1)
+                      if (turf.images.length > 1)
                         Positioned(
                           bottom: 16,
                           left: 0, right: 0,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
-                            children: List.generate(_turf.images.length, (i) => AnimatedContainer(
+                            children: List.generate(turf.images.length, (i) => AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
                               margin: const EdgeInsets.symmetric(horizontal: 3),
                               width: _imageIndex == i ? 20 : 6,
@@ -130,8 +130,8 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
                                     shape: BoxShape.circle,
                                   ),
                                   child: Icon(
-                                    _turf.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                    color: _turf.isFavorite ? AppColors.error : AppColors.textPrimary,
+                                    turf.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                    color: turf.isFavorite ? AppColors.error : AppColors.textPrimary,
                                     size: 20,
                                   ),
                                 ),
@@ -157,24 +157,24 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
                         children: [
                           Expanded(
                             child: Text(
-                              _turf.name,
+                              turf.name,
                               style: const TextStyle(fontFamily: 'Poppins', fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.textPrimary, height: 1.2),
                             ),
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
-                              color: _turf.isAvailable ? AppColors.success.withOpacity(0.12) : AppColors.error.withOpacity(0.12),
+                              color: turf.isAvailable ? AppColors.success.withOpacity(0.12) : AppColors.error.withOpacity(0.12),
                               borderRadius: BorderRadius.circular(100),
-                              border: Border.all(color: _turf.isAvailable ? AppColors.success : AppColors.error),
+                              border: Border.all(color: turf.isAvailable ? AppColors.success : AppColors.error),
                             ),
                             child: Text(
-                              _turf.isAvailable ? '● Open' : '● Closed',
+                              turf.isAvailable ? '● Open' : '● Closed',
                               style: TextStyle(
                                 fontFamily: 'Poppins',
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: _turf.isAvailable ? AppColors.success : AppColors.error,
+                                color: turf.isAvailable ? AppColors.success : AppColors.error,
                               ),
                             ),
                           ),
@@ -189,7 +189,7 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              _turf.address,
+                              turf.address,
                               style: const TextStyle(fontFamily: 'Poppins', fontSize: 13, color: AppColors.textSecondary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -209,21 +209,21 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
                       Row(
                         children: [
                           RatingBarIndicator(
-                            rating: _turf.rating,
+                            rating: turf.rating,
                             itemBuilder: (ctx, _) => const Icon(Icons.star_rounded, color: AppColors.warning),
                             itemCount: 5,
                             itemSize: 16,
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '${_turf.rating} (${_turf.reviewCount} reviews)',
+                            '${turf.rating} (${turf.reviewCount} reviews)',
                             style: const TextStyle(fontFamily: 'Poppins', fontSize: 12, color: AppColors.textSecondary),
                           ),
                           const Spacer(),
                           const Icon(Icons.access_time_rounded, size: 13, color: AppColors.textSecondary),
                           const SizedBox(width: 4),
                           Text(
-                            '${_turf.openTime} – ${_turf.closeTime}',
+                            '${turf.openTime} – ${turf.closeTime}',
                             style: const TextStyle(fontFamily: 'Poppins', fontSize: 12, color: AppColors.textSecondary),
                           ),
                         ],
@@ -248,15 +248,15 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
                                 const Text('Price per hour', style: TextStyle(fontFamily: 'Poppins', fontSize: 11, color: AppColors.textSecondary)),
                                 Row(
                                   children: [
-                                    if (_turf.hasDiscount) ...[
+                                    if (turf.hasDiscount) ...[
                                       Text(
-                                        '₹${_turf.pricePerHour.toInt()}',
+                                        '₹${turf.pricePerHour.toInt()}',
                                         style: const TextStyle(fontFamily: 'Poppins', fontSize: 13, color: AppColors.textDisabled, decoration: TextDecoration.lineThrough),
                                       ),
                                       const SizedBox(width: 6),
                                     ],
                                     Text(
-                                      '₹${_turf.effectivePrice.toInt()}',
+                                      '₹${turf.effectivePrice.toInt()}',
                                       style: const TextStyle(fontFamily: 'Poppins', fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.primary),
                                     ),
                                     const Text('/hr', style: TextStyle(fontFamily: 'Poppins', fontSize: 12, color: AppColors.textSecondary)),
@@ -264,7 +264,7 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
                                 ),
                               ],
                             ),
-                            if (_turf.hasDiscount)
+                            if (turf.hasDiscount)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                 decoration: BoxDecoration(
@@ -272,7 +272,7 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  '${((1 - _turf.effectivePrice / _turf.pricePerHour) * 100).toInt()}% OFF',
+                                  '${((1 - turf.effectivePrice / turf.pricePerHour) * 100).toInt()}% OFF',
                                   style: const TextStyle(fontFamily: 'Poppins', fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.success),
                                 ),
                               ),
@@ -324,7 +324,7 @@ class _TurfDetailScreenState extends State<TurfDetailScreen> with SingleTickerPr
                 border: const Border(top: BorderSide(color: AppColors.border)),
               ),
               child: ElevatedButton(
-                onPressed: () => context.push('/turf/${_turf.id}/slots'),
+                onPressed: () => context.push('/turf/${turf.id}/slots'),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   backgroundColor: AppColors.primary,

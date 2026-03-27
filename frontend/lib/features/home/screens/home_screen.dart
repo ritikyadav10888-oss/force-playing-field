@@ -8,7 +8,7 @@ import 'package:turf_booking_app/core/router/app_router.dart';
 import 'package:turf_booking_app/features/auth/providers/auth_provider.dart';
 import 'package:turf_booking_app/features/profile/providers/profile_provider.dart';
 import 'package:turf_booking_app/shared/models/turf_model.dart';
-import 'package:turf_booking_app/shared/data/mock_data.dart';
+import 'package:turf_booking_app/features/turf/providers/turf_provider.dart';
 import 'package:turf_booking_app/features/home/widgets/turf_list_card.dart';
 
 // ─────────────────────────── Home Screen ────────────────────────────────────
@@ -23,15 +23,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   String _selectedSport = 'All';
   final _sports = ['All', ...AppConstants.sports];
 
-  List<TurfModel> get _filtered {
-    if (_selectedSport == 'All') return mockTurfs;
-    return mockTurfs.where((t) => t.sports.contains(_selectedSport)).toList();
+  List<TurfModel> _getFiltered(List<TurfModel> turfs) {
+    if (_selectedSport == 'All') return turfs;
+    return turfs.where((t) => t.sports.contains(_selectedSport)).toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(userProvider);
     final profileAsync = ref.watch(profileProvider);
+    final turfsAsync = ref.watch(turfsProvider);
 
     return Scaffold(
       backgroundColor: AppColors.bgDark,
@@ -269,15 +270,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           SliverToBoxAdapter(
             child: SizedBox(
               height: 260,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                scrollDirection: Axis.horizontal,
-                itemCount: mockTurfs.where((t) => t.isFeatured).length,
-                separatorBuilder: (_, __) => const SizedBox(width: 14),
-                itemBuilder: (context, i) {
-                  final turf = mockTurfs.where((t) => t.isFeatured).toList()[i];
-                  return _FeaturedTurfCard(turf: turf);
+              child: turfsAsync.when(
+                data: (turfs) {
+                  final featured = turfs.where((t) => t.isFeatured).toList();
+                  if (featured.isEmpty) return const Center(child: Text('No featured turfs', style: TextStyle(color: AppColors.textSecondary)));
+                  return ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: featured.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 14),
+                    itemBuilder: (context, i) => _FeaturedTurfCard(turf: featured[i]),
+                  );
                 },
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, __) => const Center(child: Text('Error loading featured turfs', style: TextStyle(color: AppColors.error))),
               ),
             ),
           ),
@@ -296,10 +302,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           // ─── Turf list ───────────────────────────────────────────────
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
-            sliver: SliverList.separated(
-              itemCount: _filtered.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 14),
-              itemBuilder: (context, i) => TurfListCard(turf: _filtered[i]),
+            sliver: turfsAsync.when(
+              data: (turfs) {
+                final filtered = _getFiltered(turfs);
+                if (filtered.isEmpty) return const SliverToBoxAdapter(child: Center(child: Text('No turfs found', style: TextStyle(color: AppColors.textSecondary))));
+                return SliverList.separated(
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 14),
+                  itemBuilder: (context, i) => TurfListCard(turf: filtered[i]),
+                );
+              },
+              loading: () => const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator())),
+              error: (_, __) => const SliverToBoxAdapter(child: Center(child: Text('Error loading turfs', style: TextStyle(color: AppColors.error)))),
             ),
           ),
         ],

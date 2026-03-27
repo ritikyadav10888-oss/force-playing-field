@@ -1,45 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:turf_booking_app/core/constants/app_colors.dart';
 import 'package:turf_booking_app/core/router/app_router.dart';
-import 'package:turf_booking_app/shared/models/turf_model.dart';
-import 'package:turf_booking_app/shared/data/mock_data.dart';
+import 'package:turf_booking_app/features/turf/providers/turf_provider.dart';
+import 'package:turf_booking_app/shared/models/booking_model.dart';
 
-class SlotPickerScreen extends StatefulWidget {
+class SlotPickerScreen extends ConsumerStatefulWidget {
   final String turfId;
   const SlotPickerScreen({super.key, required this.turfId});
 
   @override
-  State<SlotPickerScreen> createState() => _SlotPickerScreenState();
+  ConsumerState<SlotPickerScreen> createState() => _SlotPickerScreenState();
 }
 
-class _SlotPickerScreenState extends State<SlotPickerScreen> {
+class _SlotPickerScreenState extends ConsumerState<SlotPickerScreen> {
   DateTime _focusedDay = DateTime.now();
   DateTime _selectedDay = DateTime.now();
-  String? _selectedStartTime;
+  SlotModel? _selectedSlot;
   int _duration = 60; // minutes
-  late TurfModel _turf;
 
-  static const _timeSlots = [
-    '06:00', '07:00', '08:00', '09:00', '10:00', '11:00',
-    '12:00', '13:00', '14:00', '15:00', '16:00', '17:00',
-    '18:00', '19:00', '20:00', '21:00', '22:00',
-  ];
-
-  static const _bookedSlots = ['09:00', '14:00', '19:00'];
   static const _durations = [30, 60, 90, 120];
 
   @override
   void initState() {
     super.initState();
-    _turf = mockTurfs.firstWhere((t) => t.id == widget.turfId, orElse: () => mockTurfs.first);
   }
 
   double get _totalPrice {
-    if (_selectedStartTime == null) return 0;
-    return _turf.effectivePrice * _duration / 60;
+    if (_selectedSlot == null) return 0;
+    return _selectedSlot!.price * _duration / 60;
   }
 
   @override
@@ -80,7 +72,7 @@ class _SlotPickerScreenState extends State<SlotPickerScreen> {
                         setState(() {
                           _selectedDay = selected;
                           _focusedDay = focused;
-                          _selectedStartTime = null;
+                          _selectedSlot = null;
                         });
                       },
                       calendarStyle: const CalendarStyle(
@@ -168,58 +160,76 @@ class _SlotPickerScreenState extends State<SlotPickerScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 4,
-                      childAspectRatio: 2.5,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                    ),
-                    itemCount: _timeSlots.length,
-                    itemBuilder: (ctx, i) {
-                      final slot = _timeSlots[i];
-                      final isBooked = _bookedSlots.contains(slot);
-                      final isSelected = _selectedStartTime == slot;
-                      return GestureDetector(
-                        onTap: isBooked ? null : () => setState(() => _selectedStartTime = isSelected ? null : slot),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          decoration: BoxDecoration(
-                            color: isBooked
-                                ? AppColors.error.withOpacity(0.08)
-                                : isSelected
-                                    ? AppColors.primary
-                                    : AppColors.bgCard,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: isBooked
-                                  ? AppColors.error.withOpacity(0.3)
-                                  : isSelected
-                                      ? AppColors.primary
-                                      : AppColors.border,
+                  const SizedBox(height: 12),
+                  
+                  Consumer(
+                    builder: (context, ref, child) {
+                      final slotsAsync = ref.watch(FutureProvider((ref) => ref.watch(turfRepositoryProvider).getAvailableSlots(widget.turfId, _selectedDay)));
+
+                      return slotsAsync.when(
+                        data: (slots) {
+                          if (slots.isEmpty) return const Center(child: Padding(padding: EdgeInsets.all(20), child: Text('No slots available for this day', style: TextStyle(color: AppColors.textSecondary))));
+                          
+                          return GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 4,
+                              childAspectRatio: 2.5,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
                             ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              slot,
-                              style: TextStyle(
-                                fontFamily: 'Poppins',
-                                fontSize: 12,
-                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                color: isBooked
-                                    ? AppColors.error
-                                    : isSelected
-                                        ? AppColors.textInverse
-                                        : AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
+                            itemCount: slots.length,
+                            itemBuilder: (ctx, i) {
+                              final slot = slots[i];
+                              final isBooked = !slot.isAvailable;
+                              final isSelected = _selectedSlot?.id == slot.id;
+                              return GestureDetector(
+                                onTap: isBooked ? null : () => setState(() => _selectedSlot = isSelected ? null : slot),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  decoration: BoxDecoration(
+                                    color: isBooked
+                                        ? AppColors.error.withOpacity(0.08)
+                                        : isSelected
+                                            ? AppColors.primary
+                                            : AppColors.bgCard,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: isBooked
+                                          ? AppColors.error.withOpacity(0.3)
+                                          : isSelected
+                                              ? AppColors.primary
+                                              : AppColors.border,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      slot.startTime,
+                                      style: TextStyle(
+                                        fontFamily: 'Poppins',
+                                        fontSize: 12,
+                                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                        color: isBooked
+                                            ? AppColors.error
+                                            : isSelected
+                                                ? AppColors.textInverse
+                                                : AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                        loading: () => const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator())),
+                        error: (_, __) => const Center(child: Text('Error loading slots')),
                       );
                     },
                   ),
+
+                  const SizedBox(height: 100),
 
                   const SizedBox(height: 100),
                 ],
@@ -241,8 +251,8 @@ class _SlotPickerScreenState extends State<SlotPickerScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _selectedStartTime != null
-                            ? '${DateFormat('d MMM').format(_selectedDay)} • $_selectedStartTime'
+                        _selectedSlot != null
+                            ? '${DateFormat('d MMM').format(_selectedDay)} • ${_selectedSlot!.startTime}'
                             : 'Select a slot',
                         style: const TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
                       ),
@@ -253,26 +263,36 @@ class _SlotPickerScreenState extends State<SlotPickerScreen> {
                     ],
                   ),
                 ),
-                ElevatedButton(
-                  onPressed: _selectedStartTime == null
-                      ? null
-                      : () => context.push(AppRoutes.bookingSummary, extra: {
-                            'turfId': _turf.id,
-                            'turfName': _turf.name,
-                            'turfImage': _turf.primaryImage,
-                            'turfAddress': _turf.address,
-                            'date': _selectedDay.toIso8601String(),
-                            'startTime': _selectedStartTime,
-                            'duration': _duration,
-                            'price': _totalPrice,
-                          }),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: AppColors.textInverse,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: const Text('Continue', style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.w700)),
+                Consumer(
+                  builder: (context, ref, child) {
+                    final turfAsync = ref.watch(turfProvider(widget.turfId));
+                    return turfAsync.when(
+                      data: (turf) => ElevatedButton(
+                        onPressed: _selectedSlot == null || turf == null
+                            ? null
+                            : () => context.push(AppRoutes.bookingSummary, extra: {
+                                  'turfId': turf.id,
+                                  'turfName': turf.name,
+                                  'turfImage': turf.primaryImage,
+                                  'turfAddress': turf.address,
+                                  'date': _selectedDay.toIso8601String(),
+                                  'startTime': _selectedSlot!.startTime,
+                                  'duration': _duration,
+                                  'price': _totalPrice,
+                                  'slotId': _selectedSlot!.id,
+                                }),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.textInverse,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: const Text('Continue', style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.w700)),
+                      ),
+                      loading: () => const SizedBox.shrink(),
+                      error: (_, __) => const SizedBox.shrink(),
+                    );
+                  },
                 ),
               ],
             ),

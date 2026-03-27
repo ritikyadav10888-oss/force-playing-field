@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:turf_booking_app/core/constants/app_colors.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:turf_booking_app/features/booking/repositories/booking_repository.dart';
+import 'package:turf_booking_app/core/services/supabase_service.dart';
 import 'package:turf_booking_app/core/router/app_router.dart';
 
-class PaymentScreen extends StatefulWidget {
+class PaymentScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> data;
   const PaymentScreen({super.key, required this.data});
 
   @override
-  State<PaymentScreen> createState() => _PaymentScreenState();
+  ConsumerState<PaymentScreen> createState() => _PaymentScreenState();
 }
 
-class _PaymentScreenState extends State<PaymentScreen> {
+class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   String _method = 'upi';
   bool _loading = false;
 
@@ -20,10 +23,36 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Future<void> _pay() async {
     setState(() => _loading = true);
-    await Future.delayed(const Duration(seconds: 2));
-    if (mounted) {
-      setState(() => _loading = false);
-      context.pushReplacement(AppRoutes.bookingConfirmation, extra: 'BK${DateTime.now().millisecondsSinceEpoch}');
+    
+    try {
+      final user = ref.read(supabaseServiceProvider).auth.currentUser;
+      if (user == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('User not logged in')));
+          setState(() => _loading = false);
+        }
+        return;
+      }
+
+      final bookingId = await ref.read(bookingRepositoryProvider).createBooking(
+        userId: user.id,
+        slotId: widget.data['slotId'],
+        totalPrice: _total,
+      );
+      
+      if (mounted) {
+        setState(() => _loading = false);
+        if (bookingId != null) {
+          context.pushReplacement(AppRoutes.bookingConfirmation, extra: bookingId);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Booking failed')));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        setState(() => _loading = false);
+      }
     }
   }
 

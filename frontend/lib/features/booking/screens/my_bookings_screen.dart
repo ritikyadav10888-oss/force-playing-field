@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:turf_booking_app/core/constants/app_colors.dart';
-import 'package:turf_booking_app/core/router/app_router.dart';
 import 'package:turf_booking_app/shared/models/booking_model.dart';
-import 'package:turf_booking_app/shared/data/mock_data.dart';
+import 'package:turf_booking_app/features/booking/repositories/booking_repository.dart';
 
-class MyBookingsScreen extends StatefulWidget {
+class MyBookingsScreen extends ConsumerStatefulWidget {
   const MyBookingsScreen({super.key});
 
   @override
-  State<MyBookingsScreen> createState() => _MyBookingsScreenState();
+  ConsumerState<MyBookingsScreen> createState() => _MyBookingsScreenState();
 }
 
-class _MyBookingsScreenState extends State<MyBookingsScreen> with SingleTickerProviderStateMixin {
+class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
 
   @override
@@ -28,66 +28,69 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> with SingleTickerPr
     super.dispose();
   }
 
-  List<BookingModel> _getByStatus(List<BookingStatus> statuses) =>
-      mockBookings.where((b) => statuses.contains(b.status)).toList();
-
   @override
   Widget build(BuildContext context) {
+    final bookingsAsync = ref.watch(myBookingsProvider);
+
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       appBar: AppBar(title: const Text('My Bookings')),
-      body: Column(
-        children: [
-          // Tab bar
-          Container(
-            margin: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-            decoration: BoxDecoration(
-              color: AppColors.bgCard,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: TabBar(
-              controller: _tabCtrl,
-              tabs: const [Tab(text: 'Upcoming'), Tab(text: 'Past'), Tab(text: 'Cancelled')],
-              indicator: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(10),
+      body: bookingsAsync.when(
+        data: (allBookings) => Column(
+          children: [
+            // Tab bar
+            Container(
+              margin: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+              decoration: BoxDecoration(
+                color: AppColors.bgCard,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
               ),
-              indicatorSize: TabBarIndicatorSize.tab,
-              labelStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w700),
-              unselectedLabelStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 13),
-              labelColor: AppColors.textInverse,
-              unselectedLabelColor: AppColors.textSecondary,
-              padding: const EdgeInsets.all(4),
-              dividerColor: Colors.transparent,
+              child: TabBar(
+                controller: _tabCtrl,
+                tabs: const [Tab(text: 'Upcoming'), Tab(text: 'Past'), Tab(text: 'Cancelled')],
+                indicator: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                indicatorSize: TabBarIndicatorSize.tab,
+                labelStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w700),
+                unselectedLabelStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 13),
+                labelColor: AppColors.textInverse,
+                unselectedLabelColor: AppColors.textSecondary,
+                padding: const EdgeInsets.all(4),
+                dividerColor: Colors.transparent,
+              ),
             ),
-          ),
 
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-          Expanded(
-            child: TabBarView(
-              controller: _tabCtrl,
-              children: [
-                _BookingList(
-                  bookings: _getByStatus([BookingStatus.confirmed, BookingStatus.pending]),
-                  emptyMessage: 'No upcoming bookings',
-                  emptyEmoji: '📅',
-                ),
-                _BookingList(
-                  bookings: _getByStatus([BookingStatus.completed]),
-                  emptyMessage: 'No past bookings',
-                  emptyEmoji: '🏆',
-                ),
-                _BookingList(
-                  bookings: _getByStatus([BookingStatus.cancelled]),
-                  emptyMessage: 'No cancelled bookings',
-                  emptyEmoji: '✅',
-                ),
-              ],
+            Expanded(
+              child: TabBarView(
+                controller: _tabCtrl,
+                children: [
+                  _BookingList(
+                    bookings: allBookings.where((b) => [BookingStatus.confirmed, BookingStatus.pending].contains(b.status)).toList(),
+                    emptyMessage: 'No upcoming bookings',
+                    emptyEmoji: '📅',
+                  ),
+                  _BookingList(
+                    bookings: allBookings.where((b) => b.status == BookingStatus.completed).toList(),
+                    emptyMessage: 'No past bookings',
+                    emptyEmoji: '🏆',
+                  ),
+                  _BookingList(
+                    bookings: allBookings.where((b) => b.status == BookingStatus.cancelled).toList(),
+                    emptyMessage: 'No cancelled bookings',
+                    emptyEmoji: '✅',
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, stack) => Center(child: Text('Error: $err', style: const TextStyle(color: AppColors.error))),
       ),
     );
   }

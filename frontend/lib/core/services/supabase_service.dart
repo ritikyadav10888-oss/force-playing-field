@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class SupabaseService {
   static const String url = 'https://incunblsfdzgtfktkfpr.supabase.co';
@@ -13,3 +14,5 @@ class SupabaseService {
 
   static SupabaseClient get client => Supabase.instance.client;
 }
+
+final supabaseServiceProvider = Provider<SupabaseClient>((ref) => SupabaseService.client);
