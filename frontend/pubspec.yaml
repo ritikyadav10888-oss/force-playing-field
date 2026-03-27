@@ -1,0 +1,65 @@
+name: turf_booking_app
+description: Force Playing Field - Enterprise-level Turf Booking Platform
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.1.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Navigation
+  go_router: ^13.2.0
+
+  # State Management
+  flutter_riverpod: ^2.5.1
+
+  # Supabase
+  supabase_flutter: ^2.5.1
+
+  # Local Storage
+  shared_preferences: ^2.2.3
+
+  # UI Components
+  cached_network_image: ^3.3.1
+  shimmer: ^3.0.0
+  smooth_page_indicator: ^1.1.0
+
+  # Date / Time
+  table_calendar: ^3.1.1
+  intl: ^0.20.0
+
+  # Utils
+  uuid: ^4.4.0
+  equatable: ^2.0.5
+
+  # QR Code
+  qr_flutter: ^4.1.0
+
+  # Rating
+  flutter_rating_bar: ^4.0.1
+
+  # Animations
+  flutter_animate: ^4.5.0
+
+  # Misc
+  url_launcher: ^6.3.0
+  share_plus: ^9.0.0
+  connectivity_plus: ^6.0.3
+  timeago: ^3.7.0
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/icons/
+    - assets/animations/
